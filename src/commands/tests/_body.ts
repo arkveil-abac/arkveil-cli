@@ -77,7 +77,7 @@ async function buildSpecification(
 }
 
 /** Validate a `--spec` payload far enough to fail with a flag-level message. */
-function parseSpecFlag(value: unknown): TestSpecification {
+export function parseSpecFlag(value: unknown): TestSpecification {
   const spec = asObject(value, "--spec");
   const type = spec["type"];
   if (type !== "ACTION_ACCESS" && type !== "DATASET_READ" && type !== "DATASET_WRITE") {
