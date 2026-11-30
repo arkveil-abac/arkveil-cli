@@ -471,6 +471,11 @@ arkveil tests create --parent <id> --name <n> --status ENABLED \
 # or hand the whole specification over
 arkveil tests create --parent <id> --name <n> --status ENABLED --spec @spec.json
 
+# read definitions back, and create from them
+arkveil tests get <test>            # by test id, node id or exact name
+arkveil tests export [--out <dir>]  # every test: a JSON array, or one file per test
+arkveil tests create --parent <id> --from @test.json [--name <n>] [...]
+
 arkveil tests update <testNodeId> --name <n> --status <s> [...]
 arkveil tests set-status <testNodeId> --status ENABLED
 arkveil tests delete <testNodeId> [--yes]
@@ -522,6 +527,25 @@ arkveil tests create --parent <folderId> --name "Regional user sees own region" 
 Test `name` is the identity (unique per workspace) and there is **no upsert** —
 a duplicate create is a plain 400. Read the tree first, then create or update by
 node id.
+
+`tests get` and `tests export` hand a test back as an **export document**:
+`name`, `description`, `tags`, `status` and the whole `specification` (fixtures
+and expected outcome included) exactly as the API returns it, plus `id`,
+`nodeId` and `folderPath` for orientation. The definitions come from the tests
+navigation tree — the API has no GET for a single test. `tests export` prints
+one JSON array; with `--out <dir>` it writes `<dir>/<name>.json` per test
+(names lowercased and dash-separated; colliding names get the first 8
+characters of the test id). `tests create --from <json|@file|->` creates a test
+from one such document: `--name`, `--description`, `--tag`, `--status` and
+`--spec` override its fields, `--parent` picks the folder, and `id`, `nodeId`
+and `folderPath` are ignored. To move a whole suite:
+
+```bash
+arkveil tests export --out ./arkveil-tests
+for f in ./arkveil-tests/*.json; do
+  arkveil tests create --parent <folderId> --from "@$f"
+done
+```
 
 `tests run` accepts **either id**: it tries the node endpoint first and falls
 back to the resource one, so an id copied straight out of `model all` /

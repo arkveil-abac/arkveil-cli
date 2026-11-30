@@ -2,6 +2,8 @@ import { Option, type Command } from "commander";
 import { run } from "../../lib/run.js";
 import { collect } from "../_collect.js";
 import { createTest, type CreateTestOptions } from "./create.js";
+import { getTest } from "./get.js";
+import { exportTests } from "./export.js";
 import { updateTest } from "./update.js";
 import type { TestBodyOptions } from "./_body.js";
 import { setTestStatus } from "./set-status.js";
@@ -82,6 +84,50 @@ Examples:
       --expected-writable-pk inv-1
 `;
 
+const DOCUMENT_HELP = `
+An export document is what a test is — name, description, tags, status and the
+whole specification (fixtures and expected outcome included), as the API
+returns it — plus id, nodeId and folderPath for orientation. The definitions
+are read from the tests navigation tree.
+`;
+
+const GET_HELP = `${DOCUMENT_HELP}
+<test> is the test's resource id, its node id or its exact name (a
+case-insensitive name match is the fallback). More than one match is an error
+listing the candidates; none exits 4. --json prints the export document.
+
+Examples:
+  $ arkveil tests get "Admins delete articles"
+  $ arkveil tests get <testId> --json > admins-delete.json
+`;
+
+const EXPORT_HELP = `${DOCUMENT_HELP}
+Without --out, stdout is one JSON array of export documents, with or without
+--json. With --out, each test is written to <dir>/<name>.json (the name
+lowercased, other characters turned into "-"); names that collide get the
+first 8 characters of the test id appended. Existing files are overwritten;
+files of tests that no longer exist are left alone.
+
+Examples:
+  $ arkveil tests export > tests.json
+  $ arkveil tests export --out ./arkveil-tests
+  $ for f in ./arkveil-tests/*.json; do
+      arkveil tests create --parent <folderId> --from "@$f"
+    done
+`;
+
+const FROM_HELP = `
+--from <json|@file|-> creates the test from one export document (\`tests get
+--json\`, or one element or file of \`tests export\`). Its specification is sent
+as exported. --name, --description, --tag (replaces the whole list), --status
+and --spec override the document's fields; the specification-building flags
+(--type, --user, --fixtures, …) are rejected with --from. id, nodeId and
+folderPath are ignored: --parent decides the folder.
+
+  $ arkveil tests create --parent <folderId> --from @admins-delete.json \\
+      --name "Admins delete articles (copy)"
+`;
+
 const RUN_ID_HELP = `
 Accepts the test's node id (as shown in \`model all\` / \`model tests\`) or its
 resource id: the node endpoint is tried first and the resource endpoint is the
@@ -97,14 +143,26 @@ Exit codes (so this works as a CI gate):
      deleted dataset, fixture that no longer matches the schema)
 `;
 
-/** Attach the flags shared by `create` and `update`. */
-function withTestBodyOptions(command: Command, includeParent: boolean): Command {
-  if (includeParent) command.requiredOption("--parent <id>", "parent folder id");
+/**
+ * Attach the flags shared by `create` and `update`. On `create`, `--from` can
+ * supply name and status, so there they are checked by the command instead of
+ * being mandatory to commander.
+ */
+function withTestBodyOptions(command: Command, isCreate: boolean): Command {
+  if (isCreate) {
+    command
+      .requiredOption("--parent <id>", "parent folder id")
+      .option("--from <json>", "an exported test document: inline JSON, @file, or -")
+      .option("--name <name>", "test name (required unless --from gives it)")
+      .addOption(new Option("--status <status>", "test status (required unless --from gives it)").choices(STATUSES));
+  } else {
+    command
+      .requiredOption("--name <name>", "test name")
+      .addOption(new Option("--status <status>", "test status").choices(STATUSES).makeOptionMandatory());
+  }
   return command
-    .requiredOption("--name <name>", "test name")
     .option("--description <text>", "description")
     .option("--tag <tag>", "tag (repeatable)", collect, [])
-    .addOption(new Option("--status <status>", "test status").choices(STATUSES).makeOptionMandatory())
     .addOption(
       new Option("--type <type>", "specification type")
         .choices(SPECIFICATION_TYPES)
@@ -143,17 +201,38 @@ function withTestBodyOptions(command: Command, includeParent: boolean): Command 
 export function registerTests(program: Command): void {
   const tests = program.command("tests").description("Create, run, and inspect access tests");
 
-  withTestBodyOptions(tests.command("create").description("Create a test"), true).action(
-    async (options: CreateTestOptions, command: Command) => {
-      await run(command, (ctx) => createTest(ctx, options));
-    },
-  );
+  withTestBodyOptions(tests.command("create").description("Create a test"), true)
+    .addHelpText("after", FROM_HELP)
+    .action(async (options: CreateTestOptions, command: Command) => {
+      const explicit = (key: string): boolean => {
+        const source = command.getOptionValueSource(key);
+        return source !== undefined && source !== "default";
+      };
+      await run(command, (ctx) => createTest(ctx, options, explicit));
+    });
 
   withTestBodyOptions(tests.command("update <testNodeId>").description("Update a test"), false).action(
     async (testNodeId: string, options: TestBodyOptions, command: Command) => {
       await run(command, (ctx) => updateTest(ctx, testNodeId, options));
     },
   );
+
+  tests
+    .command("get <test>")
+    .description("Show one test's full definition (by test id, node id or exact name)")
+    .addHelpText("after", GET_HELP)
+    .action(async (ref: string, _options: unknown, command: Command) => {
+      await run(command, (ctx) => getTest(ctx, ref));
+    });
+
+  tests
+    .command("export")
+    .description("Export every test's full definition, as a JSON array or one file per test")
+    .option("--out <dir>", "write one <name>.json file per test into this directory")
+    .addHelpText("after", EXPORT_HELP)
+    .action(async (options: { out?: string }, command: Command) => {
+      await run(command, (ctx) => exportTests(ctx, options));
+    });
 
   tests
     .command("set-status <testNodeId>")
