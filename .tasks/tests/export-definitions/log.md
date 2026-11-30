@@ -18,3 +18,6 @@ claim: PAUSED → IN_PROGRESS
 ## 2026-11-30T01:44:26Z arkveil-bot via agent s:C175DAFD-DA35-4EDE-A6AF-0E396D509DD9
 pause: IN_PROGRESS → PAUSED
 Live verification done by the agent session after the owner wrote "Выполнил arkveil login": the tests tree returns full definitions for all 14 tests, and the round trip passed for the three specification types; the temporary copies are deleted. User docs updated in arkveil-landing. Nothing is committed. Waiting for the owner's review.
+
+## 2026-11-30T01:51:56Z agent s:C175DAFD-DA35-4EDE-A6AF-0E396D509DD9
+commit 567edce on tests-export: tests get, tests export and tests create --from, with the task tree; pull request #6 against main, opened as arkveil-bot on the owner's instruction.

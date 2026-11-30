@@ -14,9 +14,10 @@
 - Not exercised live: a name collision under `--out` and the rejection of specification-building flags next to `--from`. Both are covered by unit tests; the second was also tried by hand by the subagent.
 
 ## Open
-- Nothing is committed or pushed. Uncommitted on `main` here: the four new source files, the new test file and the four changed files. Uncommitted in arkveil-landing: `content/docs/cli/commands.mdx`.
-- The docs describe commands that are not in a released CLI yet. Publish the docs together with the CLI release that carries them.
+- Committed as 567edce on branch `tests-export` and opened as pull request #6 against `main` (https://github.com/arkveil-abac/arkveil-cli/pull/6), on the owner's instruction. Not merged, not released.
+- The user docs change is still uncommitted in the arkveil-landing working tree (`content/docs/cli/commands.mdx`). It describes commands that are not in a released CLI yet, so it should be published together with the release that carries them.
 - `arkveil skill` text is served by the platform, not by this repository. It describes the authoring workflow and names only that workflow's commands, so it has no command list to extend; whether it should mention export is the owner's call.
 
 ## Next
-- Review by the owner, then his commit and a CLI release.
+- Review and merge of pull request #6 by the owner, then a CLI release.
+- Publish the user docs with that release.
